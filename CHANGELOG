@@ -1,3 +1,7 @@
+#0.0.3
+! Core-Abhaengigkeit auf die kompatible Version 0.0.12 korrigiert.
+- Titel und weissen Rahmen in der Frontend-Seitenanzeige entfernt.
+
 #0.0.0
 + Geburt
 

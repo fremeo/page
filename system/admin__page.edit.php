@@ -12,15 +12,30 @@ $DB   = $C['fremeo/page']['CData'];
 $Link = $C['Link'];
 $R['Info'] = [];
 
+$pageTemplate = $C['Template']->getExtends($D['MODULE']['D'], 'fremeo/page', 'frontend__page');
+$pageTheme = $C['Template']->resolveTheme($pageTemplate['tpl']);
+$languages = ($pageTheme['Branch'] ?? '') === 'frontend'
+	? $C['Setting']->get($pageTheme['Template'], 'frontend_languages') : null;
+$R['PageLanguages'] = array_values(array_unique(array_filter(array_map(
+	static fn ($language) => strtoupper(trim($language)), explode('|', (string)($languages ?? 'EN'))
+))));
+$R['PageLanguageNames'] = [];
+foreach ($R['PageLanguages'] as $language) {
+	$R['PageLanguageNames'][$language] = \Locale::getDisplayLanguage(strtolower($language), strtolower($R['BackendLanguage'] ?? 'EN')) ?: $language;
+}
+$R['PageLanguage'] = in_array($R['BackendLanguage'] ?? '', $R['PageLanguages'], true)
+	? $R['BackendLanguage'] : ($R['PageLanguages'][0] ?? 'EN');
+
 $valid = fn($s, $re = '/^[A-Za-z0-9_-]+$/') => (is_string($s) || is_int($s)) && preg_match($re, (string)$s) === 1;
 $post  = (array)($D['PAGE']['D'] ?? []);
 $ids   = array_map('strval', array_filter(array_keys($post), $valid));
 
-if(($D['ACTION'] ?? null) == 'save' && $ids) {
+if(($R['ACTION'] ?? null) == 'save' && $ids) {
 
 	// Link-IDs kommen aus der Datenbank, weil unveränderte Felder nicht mitgesendet werden
 	$f['PAGE']['W'][0]['ID'] = $ids;
 	$f['PAGE']['LANGUAGE'] = [];
+	$old = [];
 	$DB->get_object($old, $f);
 
 	$U = [];
@@ -28,6 +43,7 @@ if(($D['ACTION'] ?? null) == 'save' && $ids) {
 		$page    = (array)$post[$id];
 		$deleted = ($page['Active'] ?? null) == -2;
 		$entry   = array_intersect_key($page, ['Active' => 1, 'Follow' => 1]);
+		if (!isset($old['PAGE']['D'][$id]) && !array_key_exists('Active', $entry)) $entry['Active'] = 1;
 
 		// Sprachen: die gesendeten, beim Löschen der Seite alle vorhandenen (damit kein SEO-Link übrig bleibt)
 		$langs = array_keys((array)($page['LANGUAGE']['D'] ?? []));
@@ -44,7 +60,6 @@ if(($D['ACTION'] ?? null) == 'save' && $ids) {
 			}
 
 			$row = array_intersect_key($in, ['Active' => 1, 'Title' => 1, 'Text' => 1]);
-			if(isset($row['Text'])) $row['Text'] = str_replace('-textarea>', 'textarea>', (string)$row['Text']);
 
 			// aktuelle SEO-URL (null = noch kein Link, auch wenn die Referenz ins Leere zeigt; eine leere URL ist die Startseite)
 			$cur = $linkId ? ($Link->getById($linkId)['LINK']['D'][$linkId] ?? null) : null;

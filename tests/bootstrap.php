@@ -3,6 +3,7 @@
 foreach ([__DIR__ . '/../vendor/autoload.php', __DIR__ . '/../../../autoload.php'] as $autoload) {
 	if (is_file($autoload)) {
 		require $autoload;
+		require_once __DIR__ . '/../system/core/LanguageLink.php';
 		return;
 	}
 }

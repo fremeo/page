@@ -1,4 +1,12 @@
 #0.0.4
+! Seitenquelltext wird im Editor verlustfrei dargestellt und unveraendert gespeichert, auch bei enthaltenen Textarea-Tags.
+! Fehlende Sprach-URLs liefern 404 statt einer Ersatz-URL; alte papp/page-SEO-Links werden im Menue erkannt.
++ Sprachlinks fuer Page-Inhalte ueber den gemeinsamen Modulvertrag bereitstellen; Menue und Sprachumschalter nutzen dieselbe URL-Erzeugung.
+~ Sprachauswahl der Seitenbearbeitung zeigt ausgeschriebene Namen in der Backend-Sprache ohne sichtbare Ueberschrift.
+! Neue Seiten uebernehmen den angezeigten Aktiv-Standard auch dann, wenn die Checkbox nicht geaendert wurde.
++ Seiteninhalte und SEO-URLs je freigegebener Frontend-Sprache bearbeiten; Sprachwechsel ohne Neuladen und Aktionen in der unteren Admin-Leiste.
++ Sprachgebundene Seiten-URLs, Sprachwechsel auf derselben Seite und englischen Rueckfall unter Beachtung aktiver Inhalte unterstuetzen.
+~ Core-Mindestabhaengigkeit fuer die Mehrsprachigkeitsgrundlage auf 0.0.13 angehoben.
 ~ PHPUnit-Ergebnisdatei von Git ausschliessen.
 
 #0.0.3

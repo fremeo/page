@@ -46,6 +46,13 @@ class AdminPageEditSeoTest extends TestCase {
 		$this->C = [
 			'fremeo/page' => ['CData' => $this->db],
 			'Link'        => new Link($this->db, [$this->other]),
+			'Template' => new class {
+				public function getExtends(array $modules, string $module, string $page): array { return ['tpl' => ['frontend']]; }
+				public function resolveTheme(array $tpl): array { return ['Branch' => 'frontend', 'Template' => 'test/template']; }
+			},
+			'Setting' => new class {
+				public function get(string $module, string $key): string { return 'EN|DE|FR'; }
+			},
 		];
 	}
 
@@ -58,9 +65,9 @@ class AdminPageEditSeoTest extends TestCase {
 	/** Führt admin__page.edit.php aus; $lang = Sprachdaten der Seite $id (Sprache DE). Gibt $D zurück. */
 	private function savePage(?array $lang, array $page = ['Active' => 1], string $id = 'p1'): array {
 		$C = &$this->C;
-		$D = ['ACTION' => $lang === null ? null : 'save'];
+		$D = ['MODULE' => ['D' => []]];
 		if ($lang !== null) $D['PAGE']['D'][$id] = $page + ['LANGUAGE' => ['D' => ['DE' => $lang]]];
-		$R = ['Id' => $id];
+		$R = ['Id' => $id, 'ACTION' => $lang === null ? null : 'save'];
 		$D['R'] = &$R; // wie im Core: $D['R'] verweist auf $R
 		(function () use (&$C, &$D, &$R) {
 			include __DIR__ . '/../system/admin__page.edit.php';
@@ -86,6 +93,20 @@ class AdminPageEditSeoTest extends TestCase {
 
 	private function isHome(array $D, string $page = 'p1'): bool {
 		return $this->seo($D, $page) === '';
+	}
+
+	public function testLanguageNamesUseBackendLanguage(): void {
+		$C = &$this->C;
+		foreach ([
+			'DE' => ['EN' => 'Englisch', 'DE' => 'Deutsch', 'FR' => 'Französisch'],
+			'EN' => ['EN' => 'English', 'DE' => 'German', 'FR' => 'French'],
+		] as $backendLanguage => $expected) {
+			$D = ['MODULE' => ['D' => []]];
+			$R = ['Id' => 'p1', 'BackendLanguage' => $backendLanguage];
+			include __DIR__ . '/../system/admin__page.edit.php';
+			$this->assertSame($expected, $R['PageLanguageNames']);
+			$this->assertSame(['EN', 'DE', 'FR'], $R['PageLanguages']);
+		}
 	}
 
 	public function testServerNeverCreatesSeoUrlFromTitle(): void {
@@ -143,6 +164,12 @@ class AdminPageEditSeoTest extends TestCase {
 		$D = $this->savePage(['Active' => 1]);
 
 		$this->assertSame('<p>Inhalt</p>', $D['PAGE']['D']['p1']['LANGUAGE']['D']['DE']['Text']);
+	}
+
+	public function testSourceCodeIsSavedWithoutReplacingTextareaSequences(): void {
+		$source = '{if $D.a && $D.b > 1}<textarea name="D[x]"></textarea>{/if}<p>literal -textarea&gt;</p>';
+		$D = $this->savePage(['Active' => 1, 'Text' => $source]);
+		$this->assertSame($source, $D['PAGE']['D']['p1']['LANGUAGE']['D']['DE']['Text']);
 	}
 
 	public function testChangedSeoUrlRenamesTheLinkWithoutSuffix(): void {
@@ -218,5 +245,46 @@ class AdminPageEditSeoTest extends TestCase {
 
 		$d = $this->C['Link']->getBySeo('ziel')['LINK']['D'][$this->id('ziel')];
 		$this->assertSame('R[Page]=frontend__page&R[ModuleId]=fremeo/page&R[Id]=p1&R[LanguageId]=DE', $d['ToURL']);
+	}
+
+	public function testSavingDifferentLanguagesPreservesOtherTranslationsAndLinks(): void {
+		$this->savePage(['Active' => 1, 'Title' => 'Deutsch', 'Text' => 'Inhalt', 'FromURL' => 'deutsch']);
+		$C = &$this->C;
+		$R = ['Id' => 'p1', 'ACTION' => 'save', 'BackendLanguage' => 'DE'];
+		$D = ['MODULE' => ['D' => []], 'PAGE' => ['D' => ['p1' => ['LANGUAGE' => ['D' => [
+			'EN' => ['Active' => 1, 'Title' => 'English', 'Text' => 'Content', 'FromURL' => 'english'],
+			'FR' => ['Active' => 1, 'Title' => 'Français', 'Text' => 'Texte', 'FromURL' => 'francais'],
+		]]]]]];
+		$D['R'] = &$R;
+		include __DIR__ . '/../system/admin__page.edit.php';
+		$this->assertSame(['EN', 'DE', 'FR'], $R['PageLanguages']);
+		$this->assertSame('DE', $R['PageLanguage']);
+		$this->assertSame('Inhalt', $D['PAGE']['D']['p1']['LANGUAGE']['D']['DE']['Text']);
+		$this->assertSame('Content', $D['PAGE']['D']['p1']['LANGUAGE']['D']['EN']['Text']);
+		$this->assertSame('Texte', $D['PAGE']['D']['p1']['LANGUAGE']['D']['FR']['Text']);
+		foreach (['DE' => 'deutsch', 'EN' => 'english', 'FR' => 'francais'] as $language => $seo) {
+			$this->assertSame($this->id($seo), $D['PAGE']['D']['p1']['LANGUAGE']['D'][$language]['LINK']);
+		}
+	}
+
+	public function testNewPageKeepsDisplayedActiveDefaultAndHonoursExplicitDeactivation(): void {
+		$C = &$this->C;
+		foreach (['new-active' => null, 'new-inactive' => 0] as $id => $active) {
+			$R = ['Id' => $id, 'ACTION' => 'save'];
+			$D = ['MODULE' => ['D' => []], 'PAGE' => ['D' => [$id => ['LANGUAGE' => ['D' => [
+				'EN' => ['Active' => 1, 'Title' => 'New', 'Text' => 'Content'],
+			]]]]]];
+			if ($active !== null) $D['PAGE']['D'][$id]['Active'] = $active;
+			$D['R'] = &$R;
+			include __DIR__ . '/../system/admin__page.edit.php';
+			$this->assertEquals($active ?? 1, $D['PAGE']['D'][$id]['Active'] ?? 0);
+		}
+		$R = ['Id' => 'new-inactive', 'ACTION' => 'save'];
+		$D = ['MODULE' => ['D' => []], 'PAGE' => ['D' => ['new-inactive' => ['LANGUAGE' => ['D' => [
+			'EN' => ['Title' => 'Updated'],
+		]]]]]];
+		$D['R'] = &$R;
+		include __DIR__ . '/../system/admin__page.edit.php';
+		$this->assertEquals(0, $D['PAGE']['D']['new-inactive']['Active'] ?? 0);
 	}
 }

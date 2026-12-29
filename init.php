@@ -23,6 +23,8 @@ $Pattern['PAGE']['D']['LANGUAGE'] = [
     $C->set('CData', new \phploader\CData( [ 'DB' => ['FILENAME' => PROJECT_ROOT.'data/fremeo~page/data.db', 'FILENAME_C' => PROJECT_ROOT.'data_c/fremeo~page/data.db' ] ] ), 'fremeo/page');
 }*/
 $C['fremeo/page']['CData']->registerPattern($Pattern);
+require_once __DIR__ . '/system/core/LanguageLink.php';
+$C->set('LanguageLink', fn () => new \fremeo\page\LanguageLink($C['fremeo/page']['CData']), 'fremeo/page');
 
 /*
 $F['PAGE']['LANGUAGE'] = [];
